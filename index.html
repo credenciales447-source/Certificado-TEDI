@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Validador de certificados | TEDI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        .btn-primary {
+            background: linear-gradient(135deg, #DC498A 0%, #FA4311 100%);
+            color: white;
+            transition: all 0.2s;
+        }
+        .btn-primary:hover { opacity: 0.9; transform: scale(1.02); }
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 40;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        @media (min-width: 1024px) { .modal-overlay { align-items: center; } }
+        .modal-container {
+            background: white;
+            width: 100%;
+            max-width: 950px;
+            border-radius: 1rem 1rem 0 0;
+            overflow: hidden;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0px 20px 24px -4px rgba(16, 24, 40, 0.08);
+        }
+        @media (min-width: 1024px) { .modal-container { border-radius: 1rem; width: 90%; } }
+        .dark .modal-container { background: #1e293b; }
+
+        .cert-thumb {
+            width: 160px;
+            height: 120px;
+            object-fit: cover;
+            border-radius: 0.5rem;
+            background: #f1f5f9;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+            transition: transform 0.2s ease;
+        }
+        .cert-thumb:hover { transform: scale(1.02); }
+        @media (min-width: 768px) {
+            .cert-thumb { width: 200px; height: 150px; }
+        }
+
+        .detail-full {
+            display: none;
+            width: 100%;
+            background: white;
+            padding: 2rem 1.5rem;
+            border-radius: 0;
+            margin: 0;
+        }
+        .dark .detail-full { background: #1e293b; }
+        .back-btn { text-align: center; margin-top: 2rem; }
+        .btn-outline {
+            border: 1px solid #DC498A;
+            color: #DC498A;
+            background: transparent;
+            padding: 0.5rem 1.5rem;
+            border-radius: 2rem;
+            transition: all 0.2s;
+        }
+        .btn-outline:hover { background: #DC498A; color: white; }
+        .detail-cert-img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+            background: #e2e8f0;
+        }
+        html { scroll-behavior: smooth; }
+
+        .cert-info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 1rem;
+            margin-top: 0.25rem;
+        }
+        .cert-info-label {
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+        .cert-info-value {
+            text-align: right;
+            flex: 1;
+            word-break: break-word;
+        }
+
+        /* Evitar selección e interacción con el logo */
+        .logo-no-select {
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            pointer-events: none;
+            display: inline-flex;
+            align-items: center;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200">
+
+    <header class="fixed top-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div class="container mx-auto px-4 lg:px-8 py-3 flex items-center justify-between">
+            <!-- Logo sin enlace, no seleccionable ni interactuable -->
+            <div class="logo-no-select">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 82 32" class="h-7">
+                    <defs>
+                        <linearGradient id="logoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#DC498A" />
+                            <stop offset="100%" stop-color="#FA4311" />
+                        </linearGradient>
+                    </defs>
+                    <path d="M22.69 2.87l-7.05-2.87-2.87 7.05 7.05 2.87 2.87-7.05z" fill="url(#logoGradient)"/>
+                    <path d="M21.32 6.24l-3.68-1.5-1.5 3.68 3.68 1.5 1.5-3.68z" fill="url(#logoGradient)"/>
+                    <path d="M33.07 12.45L18.67 6.59l-5.86 14.4 14.4 5.86 5.86-14.4z" fill="url(#logoGradient)"/>
+                    <path d="M22.85 16.51l-7.05-2.87-2.99 7.35 7.05 2.87 2.99-7.35z" fill="url(#logoGradient)"/>
+                    <path d="M20.26 17.6L5.86 11.74 0 26.14l14.4 5.86 5.86-14.4z" fill="url(#logoGradient)"/>
+                    <path fill="url(#logoGradient)" d="M42.46 9.96v12.24h-1.57V9.96h-4.48V8.44h10.55v1.52h-4.5zM51.6 9.95v4.52l6.93-.01v1.51l-6.93.01v4.72l8.02-.01v1.49h-9.59L50.02 8.43h9.33v1.51l-7.76.01zM69.16 8.42c4.01 0 7.08 2.96 7.08 6.87 0 3.91-3.08 6.88-7.13 6.88h-5.5l-.01-13.75h5.56zm-3.98 12.27h4.01c3.07 0 5.46-2.3 5.46-5.37 0-3.07-2.44-5.38-5.53-5.38h-3.95l.01 10.75zM79.9 22.17l-.01-13.76h1.57l.01 13.76H79.9z"/>
+                </svg>
+            </div>
+        </div>
+    </header>
+
+    <main class="pt-32 pb-20">
+        <div class="container mx-auto px-4 lg:px-8">
+            <div id="validatorSection" class="grid grid-cols-1 lg:grid-cols-2 items-center bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-600 rounded-xl shadow-lg overflow-hidden">
+                <div class="p-6 lg:p-8">
+                    <h2 class="text-2xl lg:text-3xl font-semibold bg-gradient-to-r from-[#DC498A] to-[#FA4311] bg-clip-text text-transparent mb-3">Validador de certificados</h2>
+                    <p class="text-gray-500 dark:text-slate-400 mb-6 text-sm leading-relaxed">
+                        Verifica la autenticidad de los certificados emitidos por nuestra plataforma ingresando el código de certificado, el correo electrónico del usuario o su documento de identidad.
+                        <br>
+                        Este sistema te permite comprobar que un certificado es válido, corresponde a una persona real y ha sido emitido oficialmente por nuestra institución.
+                        <br>
+                        Simplemente ingresa uno de los datos solicitados y obtendrás información como el nombre del participante, el nombre del curso, y la fecha de emisión.
+                    </p>
+                    <div class="bg-white dark:bg-slate-800 rounded-lg ring-1 ring-slate-200 dark:ring-slate-600 p-4">
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Buscar por:</label>
+                            <select id="searchType" class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-sm">
+                                <option value="" selected disabled>Seleccionar</option>
+                                <option value="dni">Documento de identidad</option>
+                                <option value="code">Código de certificado</option>
+                                <option value="email">Correo electrónico</option>
+                            </select>
+                        </div>
+                        <div class="relative mb-4">
+                            <input type="text" id="searchInput" placeholder="Ingrese el valor a buscar" class="w-full pl-10 pr-4 py-2 border border-slate-300 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-sm focus:ring-2 focus:ring-[#DC498A] focus:border-transparent">
+                            <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                        </div>
+                        <button id="searchBtn" class="btn-primary py-2 px-6 rounded-xl text-sm font-medium w-full md:w-auto">Buscar</button>
+                    </div>
+                </div>
+                <div class="flex justify-center p-6">
+                    <img src="https://tedivirtual.com/images/utils/ingeniero_animado.svg" alt="Ingeniero" class="w-64 h-auto" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2245%22 fill=%22%23DC498A%22 /%3E%3Ctext x=%2250%22 y=%2265%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2220%22%3ETEDI%3C/text%3E%3C/svg%3E'">
+                </div>
+            </div>
+        </div>
+
+        <div id="detailFull" class="detail-full">
+            <div id="detailContent"></div>
+            <div class="back-btn">
+                <button id="backToSearchBtn" class="btn-outline">← Volver a la búsqueda</button>
+            </div>
+        </div>
+    </main>
+
+    <div id="resultModal" class="modal-overlay">
+        <div class="modal-container">
+            <div class="sticky top-0 bg-white dark:bg-slate-800 flex items-center justify-between border-b border-gray-200 dark:border-slate-700">
+                <span class="text-base font-semibold text-gray-900 dark:text-slate-100 p-4 lg:p-6" id="modalTitle">Certificados</span>
+                <div class="p-3">
+                    <button id="closeResultModalBtn" class="hover:scale-75 transition-all duration-[0.4s]">
+                        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" class="stroke-[#667085] dark:stroke-slate-400"><path d="M28 16L16 28M16 16L28 28" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                </div>
+            </div>
+            <div id="modalContent" class="flex flex-col p-2"></div>
+        </div>
+    </div>
+
+    <footer class="bg-slate-100 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-8 mt-10">
+        <div class="container mx-auto px-4 text-center text-sm text-slate-500 dark:text-slate-400">
+            © 2025 TEDI - Tecnología y Educación Innovadora. Todos los derechos reservados.
+        </div>
+    </footer>
+
+    <script>
+        const DEFAULT_CERT_IMAGE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'%3E%3Crect width='400' height='300' fill='%23f8fafc'/%3E%3Cpath d='M200 50 L250 120 L150 120 Z' fill='%23DC498A' opacity='0.3'/%3E%3Ccircle cx='200' cy='140' r='40' fill='%23FA4311' opacity='0.2'/%3E%3Ctext x='200' y='220' text-anchor='middle' fill='%23475569' font-size='20' font-family='Inter, sans-serif'%3ECertificado%3C/text%3E%3Ctext x='200' y='250' text-anchor='middle' fill='%2394a3b8' font-size='14'%3EVálido TEDI%3C/text%3E%3C/svg%3E";
+
+        const certificatesDB = {
+            "EPASEES89975-02-686": {
+                type: "Certificado CIP",
+                code: "EPASEES89975-02-686",
+                dni: "70004018",
+                email: "rikymagiver@gmail.com",
+                name: "Riky Magiver Quispe Candia",
+                course: "Estructuración, Predimensionamiento y Análisis Sísmico de Edificaciones con ETABS y SAP2000",
+                date: "12 de diciembre de 2025",
+                pdfUrl: "https://drive.google.com/file/d/1aSAMscsmohpoV1pRQP5Nz4n0cQS2MLfV/view?usp=drive_link",
+                previewUrl: "https://drive.google.com/file/d/1aSAMscsmohpoV1pRQP5Nz4n0cQS2MLfV/preview",
+                image: "https://i.ibb.co/rKFdcdN8/ETABS-SAP2000-686.jpg",
+                hours: 32
+            },
+            "EPASEES89975-02-679": {
+                type: "Certificado TEDI",
+                code: "EPASEES89975-02-679",
+                dni: "70004018",
+                email: "rikymagiver@gmail.com",
+                name: "Riky Magiver Quispe Candia",
+                course: "Estructuración, Predimensionamiento y Análisis Sísmico de Edificaciones con ETABS y SAP2000",
+                date: "12 de diciembre de 2025",
+                pdfUrl: "https://drive.google.com/file/d/1poHTktls8iFNLvYfYm32rM0w_lMZSX2x/view?usp=drive_link",
+                previewUrl: "https://drive.google.com/file/d/1poHTktls8iFNLvYfYm32rM0w_lMZSX2x/preview",
+                image: "https://i.ibb.co/yFXwxyTn/ETABS-SAP2000-679.jpg",
+                hours: 32
+                },  
+            "CEET22-12-03": { 
+                type: "Certificado TEDI",
+                code: "CEET22-12-03",
+                dni: "70004018",
+                email: "rikymagiver@gmail.com",
+                name: "Riky Magiver Quispe Candia",
+                course: "Elaboración de Expedientes Técnicos",
+                date: "18 de julio de 2022",
+                pdfUrl: "https://drive.google.com/file/d/1fvl3xDGzep4NZXTKegEvsmKXPZ7lai7B/view?usp=drive_link",
+                previewUrl: "https://drive.google.com/file/d/1fvl3xDGzep4NZXTKegEvsmKXPZ7lai7B//preview",
+                image:"https://i.ibb.co/ccx2DwMM/EEXPT.jpg",
+                hours: 48
+            }, 
+            "CDE22-13-10": {
+                type: "Certificado CIP",
+                code: "CDE22-13-10",
+                dni: "70004018",
+                email: "rikymagiver@gmail.com",
+                name: "Riky Magiver Quispe Candia",
+                course: "Delphin Express BIM 360 v.2022",
+                date: "12 de julio de 2022",
+                pdfUrl: "https://drive.google.com/file/d/1kGq4Hpy8GH3N47ryGRNUdSGFlCxKMTw5/view?usp=drive_link",
+                previewUrl: "https://drive.google.com/file/d/1kGq4Hpy8GH3N47ryGRNUdSGFlCxKMTw5/preview",
+                image: "https://i.ibb.co/NQszf5n/DELFIN.jpg",
+                hours: 27
+            }
+        };
+
+        function showDetailFull(cert) {
+            const finalImage = cert.image && cert.image.trim() !== "" ? cert.image : DEFAULT_CERT_IMAGE;
+            const detailHtml = `
+                <div class="max-w-6xl mx-auto">
+                    <div class="flex flex-col gap-6">
+                        <div class="flex flex-col items-center text-center">
+                            <h2 class="text-2xl lg:text-3xl font-semibold bg-gradient-to-r from-[#DC498A] to-[#FA4311] bg-clip-text text-transparent">Certificamos la culminación exitosa del curso:</h2>
+                            <h2 class="text-xl lg:text-3xl font-semibold text-gray-800 dark:text-slate-200 mt-2">${escapeHtml(cert.course)}</h2>
+                        </div>
+                        <div class="flex flex-col items-center justify-center gap-4 p-4 lg:p-6 bg-white/36 dark:bg-slate-800/80 rounded-2xl shadow-sm">
+                            <div class="w-20 h-20 rounded-full bg-primary-100 flex items-center justify-center overflow-hidden">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 63.16 63.16" class="w-full h-full"><path class="fill-[#667085]" d="M63.16,31.58c0,7.18-2.39,13.79-6.43,19.09-5.76,7.6-14.89,12.49-25.15,12.49s-19.39-4.9-25.15-12.49C2.39,45.37,0,38.76,0,31.58,0,14.14,14.14,0,31.58,0s31.59,14.14,31.59,31.58Z"></path><g><path class="fill-white" d="M31.58,9.19c-8.37,0-15.19,6.82-15.19,15.19,0,5.05,2.47,9.55,6.3,12.31,2.49,1.82,5.58,2.89,8.9,2.89,8.13,0,15.19-7.02,15.19-15.19s-6.81-15.19-15.19-15.19Z"></path><path class="fill-white" d="M44.95,38.6c-3.49,3.3-8.2,5.32-13.37,5.32s-9.87-2.02-13.37-5.32c-5.04,2.73-9.17,6.95-11.78,12.07,5.76,7.6,14.89,12.49,25.15,12.49s19.39-4.9,25.15-12.49c-2.61-5.12-6.74-9.34-11.78-12.07Z"></path></g></svg>
+                            </div>
+                            <div class="text-center">
+                                <p class="text-lg lg:text-2xl font-semibold">${escapeHtml(cert.name)}</p>
+                                <p class="text-sm text-gray-500 dark:text-slate-400">${escapeHtml(cert.dni)} • ${escapeHtml(cert.email)}</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-center gap-4 p-4 lg:p-6 bg-primary-50 dark:bg-slate-800 rounded-3xl">
+                            <a href="${cert.pdfUrl}" target="_blank" class="btn-primary py-3 px-6 rounded-2xl flex items-center gap-2">
+                                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M2.5 12.7012L2.5 10.0001C2.5 9.53985 2.8731 9.16675 3.33333 9.16675C3.79357 9.16675 4.16667 9.53985 4.16667 10.0001L4.16667 12.6667C4.16667 13.3806 4.16732 13.8658 4.19796 14.2409C4.22781 14.6062 4.28192 14.7931 4.34832 14.9234C4.50811 15.237 4.76308 15.492 5.07668 15.6518C5.20702 15.7182 5.39385 15.7723 5.7592 15.8021C6.13427 15.8328 6.61952 15.8334 7.33333 15.8334H12.6667C13.3805 15.8334 13.8657 15.8328 14.2408 15.8021C14.6062 15.7723 14.793 15.7182 14.9233 15.6518C15.2369 15.492 15.4919 15.237 15.6517 14.9234C15.7181 14.7931 15.7722 14.6062 15.802 14.2409C15.8327 13.8658 15.8333 13.3806 15.8333 12.6667L15.8333 10.0001C15.8333 9.53984 16.2064 9.16675 16.6667 9.16675C17.1269 9.16675 17.5 9.53984 17.5 10.0001V12.701C17.5 13.3719 17.5 13.9256 17.4632 14.3766C17.4249 14.845 17.3428 15.2756 17.1367 15.6801C16.8171 16.3073 16.3072 16.8172 15.68 17.1368C15.2755 17.3428 14.8449 17.425 14.3765 17.4633C13.9255 17.5001 13.3719 17.5001 12.7011 17.5001H7.29892C6.62811 17.5001 6.07448 17.5001 5.62348 17.4633C5.15506 17.425 4.72448 17.3428 4.32003 17.1368C3.69283 16.8172 3.18289 16.3073 2.86331 15.6801C2.65724 15.2756 2.5751 14.845 2.53683 14.3766C2.49998 13.9256 2.49999 13.372 2.5 12.7012Z" fill="url(#paint0_linear_2937_77834)"></path><path d="M6.91074 10.5893C6.5853 10.2638 6.5853 9.73618 6.91074 9.41074C7.23618 9.08531 7.76382 9.08531 8.08925 9.41074L9.16666 10.4882V3.33333C9.16666 2.8731 9.53976 2.5 10 2.5C10.4602 2.5 10.8333 2.8731 10.8333 3.33333V10.4882L11.9107 9.41074C12.2362 9.08531 12.7638 9.08531 13.0893 9.41074C13.4147 9.73618 13.4147 10.2638 13.0893 10.5893L10.5893 13.0893C10.2638 13.4147 9.73618 13.4147 9.41074 13.0893L6.91074 10.5893Z" fill="url(#paint1_linear_2937_77834)"></path><defs><linearGradient id="paint0_linear_2937_77834" x1="2.5" y1="13.3334" x2="17.5" y2="13.3334" gradientUnits="userSpaceOnUse"><stop stop-color="white"></stop><stop offset="1" stop-color="white"></stop></linearGradient><linearGradient id="paint1_linear_2937_77834" x1="6.66666" y1="7.91667" x2="13.3333" y2="7.91667" gradientUnits="userSpaceOnUse"><stop stop-color="white"></stop><stop offset="1" stop-color="white"></stop></linearGradient></defs></svg>
+                                <span>Descargar certificado PDF</span>
+                            </a>
+                            <img src="${finalImage}" alt="Certificado ${escapeHtml(cert.code)}" class="detail-cert-img w-full max-w-3xl rounded-2xl shadow-md mx-auto border border-gray-200 dark:border-slate-600" 
+                                 onerror="this.onerror=null; this.src='${DEFAULT_CERT_IMAGE}';">
+                        </div>
+                        <div class="mt-6 p-4 bg-gray-50 dark:bg-slate-700 rounded-2xl">
+                            <div class="flex items-center gap-3">
+                                <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <circle cx="20" cy="20" r="18" stroke="black" stroke-width="2" fill="#f4f4f4" />
+                                    <circle cx="20" cy="20" r="2" fill="black" />
+                                    <line x1="20" y1="20" x2="13" y2="12" stroke="black" stroke-width="2.5" stroke-linecap="round" />
+                                    <line x1="20" y1="20" x2="28" y2="12" stroke="black" stroke-width="1.8" stroke-linecap="round" />
+                                    <line x1="20" y1="4" x2="20" y2="8" stroke="black" stroke-width="2" />
+                                    <line x1="20" y1="32" x2="20" y2="36" stroke="black" stroke-width="2" />
+                                    <line x1="4" y1="20" x2="8" y2="20" stroke="black" stroke-width="2" />
+                                    <line x1="32" y1="20" x2="36" y2="20" stroke="black" stroke-width="2" />
+                                </svg>
+                                <div>
+                                    <p class="text-lg font-semibold text-gray-800 dark:text-white">Tiempo dedicado para este curso</p>
+                                    <p class="text-sm text-gray-600 dark:text-slate-300">Horas docente: ${cert.hours} horas lectivas</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-center text-xs text-gray-400 border-t pt-4 mt-2">Código: ${cert.code}</div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('detailContent').innerHTML = detailHtml;
+            document.getElementById('detailFull').style.display = 'block';
+            document.getElementById('validatorSection').style.display = 'none';
+            document.getElementById('detailFull').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/[&<>]/g, function(m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                return m;
+            });
+        }
+
+        function renderCertificateList(certificates) {
+            if (!certificates.length) return `<div class="text-center py-8 text-gray-500">No se encontraron certificados.</div>`;
+            let html = '';
+            certificates.forEach(cert => {
+                const imgSrc = cert.image && cert.image.trim() !== "" ? cert.image : DEFAULT_CERT_IMAGE;
+                html += `
+                    <div class="flex flex-col col-span-12 p-2">
+                        <div class="flex justify-between items-center gap-4 px-6 py-2 bg-slate-100 dark:bg-slate-700 border-t border-x border-slate-200 dark:border-slate-600 rounded-t-md">
+                            <label class="font-semibold dark:text-slate-200">${escapeHtml(cert.type)}</label>
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-12 rounded-b-md border-b border-x border-slate-200 dark:border-slate-600 py-2">
+                            <div class="flex items-center justify-center mb-2 lg:mb-0 pt-4 lg:pt-0 lg:col-span-3">
+                                <img src="${imgSrc}" alt="Miniatura ${escapeHtml(cert.code)}" class="cert-thumb" onerror="this.onerror=null; this.src='${DEFAULT_CERT_IMAGE}';">
+                            </div>
+                            <div class="lg:col-span-9 p-4">
+                                <div class="cert-info-row">
+                                    <span class="cert-info-label">Usuario:</span>
+                                    <span class="cert-info-value">${escapeHtml(cert.name)}</span>
+                                </div>
+                                <div class="cert-info-row">
+                                    <span class="cert-info-label">Curso:</span>
+                                    <span class="cert-info-value">${escapeHtml(cert.course)}</span>
+                                </div>
+                                <div class="cert-info-row">
+                                    <span class="cert-info-label">Fecha:</span>
+                                    <span class="cert-info-value">${escapeHtml(cert.date)}</span>
+                                </div>
+                                <div class="cert-info-row">
+                                    <span class="cert-info-label">Código:</span>
+                                    <span class="cert-info-value">${escapeHtml(cert.code)}</span>
+                                </div>
+                                <div class="btn-container flex justify-end mt-4">
+                                    <button class="view-detail-btn btn-primary rounded-md py-2 px-4 text-sm" data-code="${escapeHtml(cert.code)}">Ver certificado completo</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            return html;
+        }
+
+        const resultModal = document.getElementById('resultModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalContent = document.getElementById('modalContent');
+        const closeResultBtn = document.getElementById('closeResultModalBtn');
+        const searchType = document.getElementById('searchType');
+        const searchInput = document.getElementById('searchInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const detailFullDiv = document.getElementById('detailFull');
+        const validatorSection = document.getElementById('validatorSection');
+        const backToSearchBtn = document.getElementById('backToSearchBtn');
+
+        function closeResultModal() { resultModal.style.display = 'none'; }
+        function showValidator() {
+            detailFullDiv.style.display = 'none';
+            validatorSection.style.display = 'grid';
+            searchInput.value = '';
+            searchType.value = "";
+        }
+        backToSearchBtn.addEventListener('click', showValidator);
+        closeResultBtn.addEventListener('click', closeResultModal);
+        window.addEventListener('click', (e) => { if (e.target === resultModal) closeResultModal(); });
+
+        function performSearch() {
+            const type = searchType.value;
+            const query = searchInput.value.trim();
+            
+            if (!type) {
+                alert('Por favor, seleccione un criterio de búsqueda (Documento de identidad, Código o Correo electrónico).');
+                return;
+            }
+            
+            if (!query) {
+                alert('Ingrese un valor para buscar.');
+                return;
+            }
+            
+            if (type === 'code') {
+                const cert = certificatesDB[query];
+                if (cert) {
+                    showDetailFull(cert);
+                } else {
+                    alert('No se encontró ningún certificado con ese código.');
+                }
+            } 
+            else if (type === 'email') {
+                const filtered = Object.values(certificatesDB).filter(cert => cert.email.toLowerCase().includes(query.toLowerCase()));
+                if (filtered.length) {
+                    modalTitle.innerText = "Certificados";
+                    modalContent.innerHTML = renderCertificateList(filtered);
+                    resultModal.style.display = 'flex';
+                    document.querySelectorAll('.view-detail-btn').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            const code = btn.getAttribute('data-code');
+                            const cert = certificatesDB[code];
+                            if (cert) { closeResultModal(); showDetailFull(cert); }
+                        });
+                    });
+                } else {
+                    alert('No se encontraron certificados con ese correo electrónico.');
+                }
+            }
+            else if (type === 'dni') {
+                const filtered = Object.values(certificatesDB).filter(cert => cert.dni === query);
+                if (filtered.length) {
+                    modalTitle.innerText = "Certificados";
+                    modalContent.innerHTML = renderCertificateList(filtered);
+                    resultModal.style.display = 'flex';
+                    document.querySelectorAll('.view-detail-btn').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            const code = btn.getAttribute('data-code');
+                            const cert = certificatesDB[code];
+                            if (cert) { closeResultModal(); showDetailFull(cert); }
+                        });
+                    });
+                } else {
+                    alert('No se encontraron certificados con ese documento de identidad.');
+                }
+            }
+        }
+
+        searchBtn.addEventListener('click', performSearch);
+        searchInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') performSearch(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && resultModal.style.display === 'flex') closeResultModal(); });
+    </script>
+</body>
+</html>
